@@ -43,7 +43,7 @@ export async function onRequest(context) {
           promptImage: imageUrlForRunway, // Use the new R2 URL
           seed: Math.floor(Math.random() * 4294967295),
           watermark: false,
-          duration: 4, // Set to 4 seconds
+          duration: 5, // Set to 4 seconds
           ratio: '1280:768'
         }
       };
