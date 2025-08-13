@@ -1,5 +1,3 @@
-// --- START OF FILE App.jsx (Final Working Version) ---
-
 import React, { useState, useEffect, useRef } from 'react';
 
 export default function App() {
@@ -14,7 +12,6 @@ export default function App() {
 
   const pollIntervalRef = useRef(null);
 
-  // Cleanup interval on component unmount
   useEffect(() => {
     return () => {
       if (pollIntervalRef.current) {
@@ -65,17 +62,9 @@ export default function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ taskId, action: 'status' }),
         });
-
-        if (!statusResponse.ok) {
-          console.error(`Polling HTTP error! status: ${statusResponse.status}`);
-          return;
-        }
-
+        if (!statusResponse.ok) return;
         const statusData = await statusResponse.json();
-        
-        if (!statusData.success) {
-           throw new Error(statusData.error || 'Failed to check status');
-        }
+        if (!statusData.success) throw new Error(statusData.error || 'Failed to check status');
 
         setStatus(`Status: ${statusData.status}`);
         setProgress(statusData.progress || 0);
@@ -89,12 +78,11 @@ export default function App() {
           throw new Error(statusData.failure?.reason || 'Video generation failed');
         }
       } catch (pollError) {
-        console.error('Polling error:', pollError);
         setError(pollError.message);
         setIsGenerating(false);
         clearInterval(pollIntervalRef.current);
       }
-    }, 4000); // Poll every 4 seconds
+    }, 4000);
   };
 
   const generateVideo = async () => {
@@ -108,100 +96,64 @@ export default function App() {
     setStatus('Uploading image and starting job...');
 
     try {
-      // Create a FormData object to send the file and prompt
       const formData = new FormData();
       formData.append('prompt', prompt);
       formData.append('image', selectedFile);
 
-      // Step 1: Start the video generation by sending the file
-      const response = await fetch('/ai', {
-        method: 'POST',
-        body: formData, // The browser will set the correct multipart/form-data header
-      });
-      
+      const response = await fetch('/ai', { method: 'POST', body: formData });
       const data = await response.json();
 
       if (!response.ok || !data.success) {
         throw new Error(data.error || 'Failed to start video generation');
       }
 
-      const taskId = data.taskId;
       setStatus('Video generation started, processing...');
-
-      // Step 2: Start polling for completion (this logic is from your working example)
-      pollForStatus(taskId);
+      pollForStatus(data.taskId);
 
     } catch (err) {
-      console.error("Error starting generation:", err);
       setError(err.message);
       setIsGenerating(false);
     }
   };
 
-
   return (
     <div style={{ padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'sans-serif' }}>
       <h2>Generate Video with RunwayML</h2>
-      
       <div style={{ marginBottom: '20px' }}>
         <label style={{ display: 'block', marginBottom: '5px' }}>Video Prompt:</label>
-        <input
-          type="text"
-          placeholder="e.g., 'camera slowly zooms in', 'gentle wind'"
-          value={prompt}
-          onChange={e => setPrompt(e.target.value)}
-          style={{ width: '100%', padding: '10px', fontSize: '16px', boxSizing: 'border-box' }}
-        />
+        <input type="text" placeholder="e.g., 'camera slowly zooms in'" value={prompt} onChange={e => setPrompt(e.target.value)} style={{ width: '100%', padding: '10px', fontSize: '16px', boxSizing: 'border-box' }} />
       </div>
-
       <div style={{ marginBottom: '20px' }}>
         <label style={{ display: 'block', marginBottom: '5px' }}>Source Image:</label>
         <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileSelect} style={{ width: '100%' }} />
       </div>
-
       {previewUrl && (
         <div style={{ marginBottom: '20px', position: 'relative', display: 'inline-block' }}>
-            <img src={previewUrl} alt="Preview" style={{ maxWidth: '300px', maxHeight: '200px', border: '1px solid #ddd' }} />
-            <button onClick={removeFile} style={{ position: 'absolute', top: '5px', right: '5px', background: 'rgba(255,0,0,0.7)', color: 'white', border: 'none', borderRadius: '50%', width: '25px', height: '25px', cursor: 'pointer' }}>×</button>
+          <img src={previewUrl} alt="Preview" style={{ maxWidth: '300px', maxHeight: '200px', border: '1px solid #ddd' }} />
+          <button onClick={removeFile} style={{ position: 'absolute', top: '5px', right: '5px', background: 'rgba(255,0,0,0.7)', color: 'white', border: 'none', borderRadius: '50%', width: '25px', height: '25px', cursor: 'pointer' }}>×</button>
         </div>
       )}
-
-      <button 
-        onClick={generateVideo}
-        disabled={isGenerating || !selectedFile || !prompt.trim()}
-        style={{ padding: '10px 20px', fontSize: '16px', backgroundColor: (isGenerating || !selectedFile || !prompt.trim()) ? '#ccc' : '#007bff', color: 'white', border: 'none', cursor: 'pointer' }}
-      >
+      <button onClick={generateVideo} disabled={isGenerating || !selectedFile || !prompt.trim()} style={{ padding: '10px 20px', fontSize: '16px', backgroundColor: (isGenerating || !selectedFile || !prompt.trim()) ? '#ccc' : '#007bff', color: 'white', border: 'none', cursor: 'pointer' }}>
         {isGenerating ? 'Generating...' : 'Generate Video'}
       </button>
-
       {status && (
         <div style={{ marginTop: '20px', padding: '10px', backgroundColor: '#f0f0f0' }}>
           <p>{status}</p>
           {isGenerating && progress > 0 && (
-            <div style={{ backgroundColor: '#ddd' }}>
-              <div style={{ width: `${progress}%`, height: '20px', backgroundColor: '#007bff', transition: 'width 0.5s ease' }} />
-            </div>
+            <div style={{ backgroundColor: '#ddd' }}><div style={{ width: `${progress}%`, height: '20px', backgroundColor: '#007bff', transition: 'width 0.5s ease' }} /></div>
           )}
         </div>
       )}
-
-      {error && (
-        <div style={{ marginTop: '20px', padding: '10px', backgroundColor: '#ffebee', color: '#c62828' }}>
-          Error: {error}
-        </div>
-      )}
-
+      {error && (<div style={{ marginTop: '20px', padding: '10px', backgroundColor: '#ffebee', color: '#c62828' }}>Error: {error}</div>)}
       {videoUrl && (
         <div style={{ marginTop: '20px' }}>
           <h3>Generated Video:</h3>
-          <video controls muted autoPlay loop style={{ width: '100%', maxWidth: '500px' }} src={videoUrl}>
-            Your browser does not support the video tag.
-          </video>
+          <video controls muted autoPlay loop style={{ width: '100%', maxWidth: '500px' }} src={videoUrl}>Your browser does not support the video tag.</video>
         </div>
       )}
-
-       <div style={{ marginTop: '30px', fontSize: '14px', color: '#666' }}>
+      <div style={{ marginTop: '30px', fontSize: '14px', color: '#666' }}>
         <p><strong>Model:</strong> gen3a_turbo</p>
+        <p><strong>Duration:</strong> 5 seconds</p>
       </div>
     </div>
   );
